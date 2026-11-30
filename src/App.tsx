@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
+  MessageCircle,
   Moon,
   Phone,
   Store,
@@ -16,7 +17,15 @@ import { Storefront } from './components/Storefront';
 import { SushantLogo } from './components/SushantLogo';
 import { INITIAL_SHOP_STATE, SHOP_INFO } from './data/initialData';
 import { UI_COPY } from './data/translations';
-import { ExchangeLead, Lang, RepairJob, ShopState, Theme } from './types';
+import {
+  CustomerReview,
+  ExchangeLead,
+  Lang,
+  RepairJob,
+  ShopState,
+  Theme,
+} from './types';
+import { buildWhatsAppLink } from './utils/shopUtils';
 
 const STORAGE_KEY = 'sushant_mobile_shop_v2';
 const THEME_KEY = 'sushant_mobile_theme';
@@ -43,7 +52,13 @@ export function App() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return JSON.parse(saved) as ShopState;
+        const parsed = JSON.parse(saved) as Partial<ShopState>;
+        return {
+          ...INITIAL_SHOP_STATE,
+          ...parsed,
+          reviews: parsed.reviews ?? INITIAL_SHOP_STATE.reviews,
+          previousOffers: parsed.previousOffers ?? INITIAL_SHOP_STATE.previousOffers,
+        };
       }
     } catch {
       // Fallback
@@ -87,6 +102,13 @@ export function App() {
     setShopState((prev) => ({
       ...prev,
       exchangeLeads: [lead, ...prev.exchangeLeads],
+    }));
+  };
+
+  const handleAddReview = (review: CustomerReview) => {
+    setShopState((prev) => ({
+      ...prev,
+      reviews: [review, ...(prev.reviews ?? [])],
     }));
   };
 
@@ -242,9 +264,28 @@ export function App() {
             shopState={shopState}
             onAddRepairBooking={handleAddRepairBooking}
             onAddExchangeLead={handleAddExchangeLead}
+            onAddReview={handleAddReview}
           />
         )}
       </main>
+
+      {/* FLOATING WHATSAPP DIRECT CHAT BUTTON (Public Storefront) */}
+      {activeMode === 'storefront' && (
+        <a
+          href={buildWhatsAppLink(
+            isMr
+              ? 'नमस्कार सुशांत मोबाईल! मला मोबाईल खरेदी / रिपेअर / एक्सचेंज बद्दल माहिती हवी आहे.'
+              : 'Hello Sushant Mobile! I need assistance regarding a phone / repair / exchange.'
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="no-print fixed right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-3 text-xs font-extrabold text-white shadow-xl shadow-emerald-600/30 transition hover:scale-105 hover:bg-emerald-500"
+          aria-label="WhatsApp Sushant Mobile"
+        >
+          <MessageCircle className="h-4 w-4" />
+          <span>{isMr ? 'WhatsApp मदत' : 'WhatsApp Shop'}</span>
+        </a>
+      )}
 
       {/* OWNER LOGIN MODAL */}
       {loginModalOpen && (

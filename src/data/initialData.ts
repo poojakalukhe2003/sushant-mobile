@@ -298,6 +298,10 @@ export const INITIAL_SHOP_STATE: ShopState = {
       id: 'INV-2026-081',
       customerName: 'Omkar Bhosale',
       customerPhone: '9850123456',
+      customerAddress: 'Phaltan, Dist. Satara',
+      soldBy: 'Sushant Jadhav (Owner)',
+      saleDate: '2026-11-30',
+      saleDay: 'Monday (सोमवार)',
       paymentMode: 'UPI',
       discount: 500,
       gstIncluded: true,
@@ -343,6 +347,41 @@ export const INITIAL_SHOP_STATE: ShopState = {
       notes: 'Battery 84%, original box & bill available.',
       status: 'Pending Review',
       createdAt: '2026-11-30 02:15 PM',
+    },
+  ],
+  reviews: [
+    {
+      id: 'REV-1',
+      customerName: 'Prasad Nimbalkar',
+      city: 'Phaltan',
+      rating: 5,
+      serviceTag: 'iPhone 13 Purchase',
+      comment:
+        'सुशांत मोबाईलमधून सेकंड-हँड iPhone 13 घेतला. ९१% बॅटरी हेल्थ, ओरिजिनल बॉक्स आणि एकदम योग्य किंमतीत मिळाला!',
+      createdAt: '28 Nov 2026',
+      verified: true,
+    },
+    {
+      id: 'REV-2',
+      customerName: 'Sneha Jagtap',
+      city: 'Baramati Road, Phaltan',
+      rating: 5,
+      serviceTag: 'OLED Display Repair',
+      comment:
+        'माझ्या iPhone 13 Pro चा डिस्प्ले १ तासात ओरिजिनल बदलून मिळाला आणि True Tone पण व्यवस्थित चालू आहे. बेस्ट सर्व्हिस!',
+      createdAt: '24 Nov 2026',
+      verified: true,
+    },
+    {
+      id: 'REV-3',
+      customerName: 'Vikram Ranaware',
+      city: 'Satara',
+      rating: 5,
+      serviceTag: 'Old Phone Exchange',
+      comment:
+        'जुना OnePlus एक्सचेंज करून नवीन 5G फोन घेतला. बाजारापेक्षा चांगली एक्सचेंज किंमत आणि फ्री स्क्रीन गार्ड मिळाले.',
+      createdAt: '19 Nov 2026',
+      verified: true,
     },
   ],
 };

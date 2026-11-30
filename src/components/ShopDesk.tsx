@@ -32,7 +32,24 @@ import {
   ShopState,
 } from '../types';
 import { buildWhatsAppLink, formatINR, formatNow, generateId } from '../utils/shopUtils';
+import { downloadInvoicePdf } from '../utils/pdfGenerator';
 import { PrintSlipModal } from './PrintSlipModal';
+import { SignaturePad } from './SignaturePad';
+
+const DAY_NAMES = [
+  'Sunday (रविवार)',
+  'Monday (सोमवार)',
+  'Tuesday (मंगळवार)',
+  'Wednesday (बुधवार)',
+  'Thursday (गुरूवार)',
+  'Friday (शुक्रवार)',
+  'Saturday (शनिवार)',
+];
+
+function getDayFromDateStr(dateStr: string): string {
+  const d = new Date(`${dateStr}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? DAY_NAMES[new Date().getDay()] : DAY_NAMES[d.getDay()];
+}
 
 interface ShopDeskProps {
   lang: Lang;
@@ -79,12 +96,19 @@ export const ShopDesk: React.FC<ShopDeskProps> = ({
   });
 
   // Billing POS state
+  const todayIso = new Date().toISOString().slice(0, 10);
   const [billCustomerName, setBillCustomerName] = useState('');
   const [billCustomerPhone, setBillCustomerPhone] = useState('');
+  const [billCustomerAddress, setBillCustomerAddress] = useState('Phaltan, Dist. Satara');
+  const [billSoldBy, setBillSoldBy] = useState('Sushant Jadhav (Owner)');
+  const [billSaleDate, setBillSaleDate] = useState(todayIso);
+  const [billSaleDay, setBillSaleDay] = useState(() => getDayFromDateStr(todayIso));
   const [billPaymentMode, setBillPaymentMode] = useState<'UPI' | 'Cash' | 'Card'>('UPI');
   const [billDiscount, setBillDiscount] = useState<string>('0');
   const [billGstIncluded, setBillGstIncluded] = useState<boolean>(true);
   const [billGiftNote, setBillGiftNote] = useState('');
+  const [billCustomerSig, setBillCustomerSig] = useState('');
+  const [billOwnerSig, setBillOwnerSig] = useState('');
   const [cart, setCart] = useState<InvoiceItem[]>([]);
   const [customLineName, setCustomLineName] = useState('');
   const [customLinePrice, setCustomLinePrice] = useState('');
@@ -245,11 +269,17 @@ export const ShopDesk: React.FC<ShopDeskProps> = ({
       id: invId,
       customerName: billCustomerName.trim(),
       customerPhone: billCustomerPhone.trim(),
+      customerAddress: billCustomerAddress.trim() || undefined,
+      soldBy: billSoldBy.trim() || 'Sushant Jadhav (Owner)',
+      saleDate: billSaleDate,
+      saleDay: billSaleDay,
       paymentMode: billPaymentMode,
       discount: Number(billDiscount) || 0,
       gstIncluded: billGstIncluded,
       gstAmount: computedGst,
       freeGiftNote: billGiftNote.trim() || undefined,
+      customerSignature: billCustomerSig || undefined,
+      ownerSignature: billOwnerSig || undefined,
       items: cart,
       total: cartTotal,
       createdAt: formatNow(),
@@ -282,6 +312,7 @@ export const ShopDesk: React.FC<ShopDeskProps> = ({
     setBillCustomerName('');
     setBillCustomerPhone('');
     setBillDiscount('0');
+    setBillCustomerSig('');
     setPrintState({ mode: 'invoice', invoice: newInvoice });
   };
 
@@ -716,7 +747,27 @@ export const ShopDesk: React.FC<ShopDeskProps> = ({
                         />
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!isSold && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              addToCart({
+                                name: `${p.model} (${p.storage}, ${p.color})`,
+                                qty: 1,
+                                unitPrice: p.price,
+                                kind: 'phone',
+                                refId: p.id,
+                                imei: p.imei,
+                              });
+                              setDeskTab('billing');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
+                          >
+                            <Receipt className="h-3 w-3" />
+                            {isMr ? 'सेल व बिल' : 'Sell & Bill'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => togglePhoneSold(p.id)}
@@ -1242,7 +1293,7 @@ export const ShopDesk: React.FC<ShopDeskProps> = ({
               className="rounded-2xl border border-orange-300 dark:border-orange-500/35 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-sm"
             >
               <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                {isMr ? 'नवीन ग्राहक बिल (POS)' : 'Current Bill Summary'}
+                {isMr ? 'प्रोफेशनल ई-बिल (E-Bill & PDF)' : 'Professional E-Bill & PDF Generator'}
               </h3>
 
               <div className="grid gap-2.5 sm:grid-cols-2">
@@ -1261,6 +1312,45 @@ export const ShopDesk: React.FC<ShopDeskProps> = ({
                   onChange={(e) => setBillCustomerPhone(e.target.value)}
                   className="rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
                 />
+                <input
+                  type="text"
+                  placeholder={isMr ? 'ग्राहकाचा पत्ता / गाव' : 'Customer City / Address'}
+                  value={billCustomerAddress}
+                  onChange={(e) => setBillCustomerAddress(e.target.value)}
+                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                />
+                <input
+                  type="text"
+                  placeholder={isMr ? 'विक्रेता (Sold By)' : 'Sold By'}
+                  value={billSoldBy}
+                  onChange={(e) => setBillSoldBy(e.target.value)}
+                  className="rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                />
+                <div>
+                  <label className="mb-1 block text-[10px] font-semibold text-slate-500">
+                    {isMr ? 'विक्री तारीख (Date)' : 'Sale Date'}
+                  </label>
+                  <input
+                    type="date"
+                    value={billSaleDate}
+                    onChange={(e) => {
+                      setBillSaleDate(e.target.value);
+                      setBillSaleDay(getDayFromDateStr(e.target.value));
+                    }}
+                    className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[10px] font-semibold text-slate-500">
+                    {isMr ? 'वार (Day)' : 'Day of Week'}
+                  </label>
+                  <input
+                    type="text"
+                    value={billSaleDay}
+                    onChange={(e) => setBillSaleDay(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                  />
+                </div>
               </div>
 
               {cart.length === 0 ? (
@@ -1352,6 +1442,21 @@ export const ShopDesk: React.FC<ShopDeskProps> = ({
                 className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-800 dark:text-orange-200"
               />
 
+              {/* Digital Signatures (Customer & Owner Approval) */}
+              <div className="grid gap-3 sm:grid-cols-2 pt-1">
+                <SignaturePad
+                  label={isMr ? 'ग्राहकाची सही (Sign)' : 'Customer Signature'}
+                  value={billCustomerSig}
+                  onChange={setBillCustomerSig}
+                />
+                <SignaturePad
+                  label={isMr ? 'ओनर सही (Sushant)' : 'Owner Signature'}
+                  value={billOwnerSig}
+                  onChange={setBillOwnerSig}
+                  defaultStampText="Sushant Jadhav"
+                />
+              </div>
+
               <div className="flex items-center justify-between border-t border-slate-200 dark:border-white/10 pt-3">
                 <span className="text-sm font-bold text-slate-700 dark:text-slate-300">
                   Grand Total
@@ -1366,7 +1471,7 @@ export const ShopDesk: React.FC<ShopDeskProps> = ({
                 disabled={cart.length === 0}
                 className="w-full rounded-xl bg-orange-500 py-3 text-sm font-extrabold text-white dark:text-slate-950 transition hover:bg-orange-600 dark:hover:bg-orange-400 disabled:opacity-40 cursor-pointer"
               >
-                {isMr ? 'बिल जनरेट व प्रिंट करा' : 'Generate & Print Bill'}
+                {isMr ? 'सबमिट करून ई-बिल PDF तयार करा' : 'Submit & Create E-Bill PDF'}
               </button>
             </form>
 
@@ -1408,9 +1513,17 @@ export const ShopDesk: React.FC<ShopDeskProps> = ({
                       )}
                       <button
                         type="button"
+                        onClick={() => downloadInvoicePdf(inv)}
+                        className="rounded-lg bg-emerald-600 p-1.5 text-white hover:bg-emerald-500 cursor-pointer"
+                        title="Download PDF E-Bill"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setPrintState({ mode: 'invoice', invoice: inv })}
                         className="rounded-lg bg-slate-200 dark:bg-white/10 p-1.5 text-slate-800 dark:text-white hover:bg-slate-300 dark:hover:bg-white/20 cursor-pointer"
-                        title="Print Invoice"
+                        title="Preview / Print Invoice"
                       >
                         <Printer className="h-3.5 w-3.5" />
                       </button>
@@ -1536,6 +1649,42 @@ export const ShopDesk: React.FC<ShopDeskProps> = ({
                 </p>
               )}
             </form>
+
+            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/75 p-6 space-y-4 shadow-xs">
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                {isMr ? 'ग्राहक रिव्ह्यूज व्यवस्थापन' : 'Manage Customer Reviews'}
+              </h3>
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                {(shopState.reviews ?? []).map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="flex items-start justify-between gap-2 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-white/10 p-3 text-xs"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900 dark:text-white">
+                        {rev.customerName} ({rev.rating}★) • {rev.serviceTag}
+                      </div>
+                      <p className="text-slate-500 dark:text-slate-400 line-clamp-2">
+                        {rev.comment}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShopState((prev) => ({
+                          ...prev,
+                          reviews: (prev.reviews ?? []).filter((r) => r.id !== rev.id),
+                        }))
+                      }
+                      className="rounded-lg bg-rose-100 dark:bg-rose-500/15 p-1.5 text-rose-600 dark:text-rose-400 cursor-pointer"
+                      title="Delete Review"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/75 p-6 space-y-4 shadow-xs">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-white">

@@ -68,11 +68,17 @@ export interface Invoice {
   id: string;
   customerName: string;
   customerPhone: string;
+  customerAddress?: string;
+  soldBy: string;
+  saleDate: string;
+  saleDay: string;
   paymentMode: 'UPI' | 'Cash' | 'Card';
   discount: number;
   gstIncluded?: boolean;
   gstAmount?: number;
   freeGiftNote?: string;
+  customerSignature?: string;
+  ownerSignature?: string;
   items: InvoiceItem[];
   total: number;
   createdAt: string;
@@ -118,6 +124,17 @@ export interface PreviousOffer {
   highlights: string[];
 }
 
+export interface CustomerReview {
+  id: string;
+  customerName: string;
+  city: string;
+  rating: number;
+  serviceTag: string;
+  comment: string;
+  createdAt: string;
+  verified?: boolean;
+}
+
 export interface ShopState {
   ownerPin: string;
   repairs: RepairJob[];
@@ -127,4 +144,5 @@ export interface ShopState {
   exchangeLeads: ExchangeLead[];
   offerBanner: OfferBanner;
   previousOffers: PreviousOffer[];
+  reviews: CustomerReview[];
 }

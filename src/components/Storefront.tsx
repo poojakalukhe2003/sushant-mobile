@@ -17,12 +17,20 @@ import {
   Smartphone,
   Sparkles,
   Star,
+  UserCheck,
   Wrench,
   X,
 } from 'lucide-react';
 import { REPAIR_SERVICES, SHOP_INFO } from '../data/initialData';
 import { STATUS_LABELS, UI_COPY } from '../data/translations';
-import { ExchangeLead, Lang, PhoneProduct, RepairJob, ShopState } from '../types';
+import {
+  CustomerReview,
+  ExchangeLead,
+  Lang,
+  PhoneProduct,
+  RepairJob,
+  ShopState,
+} from '../types';
 import { buildWhatsAppLink, formatINR, formatNow, generateId } from '../utils/shopUtils';
 import { PhoneVisualMockup } from './PhoneVisualMockup';
 import { SushantLogo } from './SushantLogo';
@@ -32,6 +40,7 @@ interface StorefrontProps {
   shopState: ShopState;
   onAddRepairBooking: (job: RepairJob) => void;
   onAddExchangeLead: (lead: ExchangeLead) => void;
+  onAddReview: (review: CustomerReview) => void;
 }
 
 const EXCHANGE_BASE_VALUES: Record<string, Record<string, number>> = {
@@ -65,6 +74,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
   shopState,
   onAddRepairBooking,
   onAddExchangeLead,
+  onAddReview,
 }) => {
   const t = UI_COPY[lang];
   const isMr = lang === 'mr';
@@ -105,6 +115,24 @@ export const Storefront: React.FC<StorefrontProps> = ({
   const [exTargetPhone, setExTargetPhone] = useState<string>('');
   const [exNotes, setExNotes] = useState<string>('');
   const [exSubmittedLead, setExSubmittedLead] = useState<ExchangeLead | null>(null);
+
+  // Customer review state
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [revName, setRevName] = useState('');
+  const [revCity, setRevCity] = useState('Phaltan');
+  const [revService, setRevService] = useState('iPhone Purchase');
+  const [revRating, setRevRating] = useState(5);
+  const [revComment, setRevComment] = useState('');
+  const [revSubmitted, setRevSubmitted] = useState(false);
+
+  // Direct Complaint / Support WhatsApp state
+  const [supportType, setSupportType] = useState('Complaint / Issue');
+  const [supportName, setSupportName] = useState('');
+  const [supportPhone, setSupportPhone] = useState('');
+  const [supportMessage, setSupportMessage] = useState('');
+
+  // Interactive Owner Showcase tab
+  const [ownerTab, setOwnerTab] = useState<'sales' | 'repair' | 'exchange' | 'emi'>('sales');
 
   const filteredPhones = useMemo(() => {
     return shopState.phones.filter((p) => {
@@ -187,6 +215,12 @@ export const Storefront: React.FC<StorefrontProps> = ({
     setBookedRepairId(newId);
     setTrackerQuery(newId);
     setTrackedJob(newJob);
+
+    // Directly open WhatsApp to notify Sushant Mobile
+    const waMsg = isMr
+      ? `नमस्कार सुशांत मोबाईल! मी ऑनलाईन रिपेअर बुकिंग केले आहे.\nJob ID: ${newId}\nनाव: ${newJob.customerName} (${newJob.phone})\nमोबाईल: ${newJob.deviceBrand} ${newJob.deviceModel}\nसमस्या: ${newJob.issue}`
+      : `Hi Sushant Mobile! I booked a repair online.\nJob ID: ${newId}\nName: ${newJob.customerName} (${newJob.phone})\nDevice: ${newJob.deviceBrand} ${newJob.deviceModel}\nIssue: ${newJob.issue}`;
+    window.open(buildWhatsAppLink(waMsg), '_blank', 'noopener,noreferrer');
   };
 
   const handleExchangeSubmit = (e: React.FormEvent) => {
@@ -215,6 +249,48 @@ export const Storefront: React.FC<StorefrontProps> = ({
     };
     onAddExchangeLead(created);
     setExSubmittedLead(created);
+
+    const waMsg = isMr
+      ? `नमस्कार सुशांत मोबाईल! माझ्याकडे ${created.brand} ${created.model} (${created.storage}, स्थिती: ${created.condition}, बॉक्स/बिल: ${created.hasBoxBill ? 'होय' : 'नाही'}) आहे.\nमला हा फोन ${formatINR(created.askingPrice)} ला ${created.dealType === 'Sell for Cash' ? 'विकायचा' : 'एक्सचेंज करायचा'} आहे.\nनाव: ${created.customerName} (${created.phone})`
+      : `Hi Sushant Mobile! I want to ${created.dealType === 'Sell for Cash' ? 'sell' : 'exchange'} my ${created.brand} ${created.model} (${created.storage}, ${created.condition}).\nExpected Price: ${formatINR(created.askingPrice)}\nName: ${created.customerName} (${created.phone})`;
+    window.open(buildWhatsAppLink(waMsg), '_blank', 'noopener,noreferrer');
+  };
+
+  const handleReviewSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!revName.trim() || !revComment.trim()) return;
+    const id = generateId(
+      'REV',
+      (shopState.reviews ?? []).map((r) => r.id)
+    );
+    onAddReview({
+      id,
+      customerName: revName.trim(),
+      city: revCity.trim() || 'Phaltan',
+      rating: revRating,
+      serviceTag: revService,
+      comment: revComment.trim(),
+      createdAt: new Date().toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }),
+      verified: false,
+    });
+    setRevName('');
+    setRevComment('');
+    setRevSubmitted(true);
+    setShowReviewForm(false);
+  };
+
+  const handleSupportWhatsApp = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supportMessage.trim()) return;
+    const msg = isMr
+      ? `नमस्कार सुशांत मोबाईल! [${supportType}]\nनाव: ${supportName || 'ग्राहक'} (${supportPhone || 'N/A'})\nमेसेज: ${supportMessage}`
+      : `Hi Sushant Mobile! [${supportType}]\nName: ${supportName || 'Customer'} (${supportPhone || 'N/A'})\nMessage: ${supportMessage}`;
+    window.open(buildWhatsAppLink(msg), '_blank', 'noopener,noreferrer');
+    setSupportMessage('');
   };
 
   const handlePhoneWhatsApp = (p: PhoneProduct) => {
@@ -1087,6 +1163,476 @@ export const Storefront: React.FC<StorefrontProps> = ({
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* ABOUT OWNER & SHOPFRONT SHOWCASE */}
+      <section
+        id="about-owner"
+        className="overflow-hidden rounded-3xl border border-orange-200 dark:border-orange-500/25 bg-white dark:bg-slate-900/80 shadow-lg"
+      >
+        <div className="grid lg:grid-cols-12 lg:items-center">
+          <div className="relative lg:col-span-5 bg-gradient-to-b from-slate-900 via-slate-950 to-black flex items-center justify-center p-3 sm:p-4">
+            <div className="relative w-full max-w-[340px] lg:max-w-full overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
+              <img
+                src="/images/sushant-owner-shop.jpg"
+                alt="Sushant Jadhav outside Sushant Mobile shop in Phaltan"
+                className="w-full h-auto block"
+              />
+              <div className="bg-gradient-to-t from-black via-black/90 to-black/70 px-4 py-3 text-white border-t border-white/10">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-black leading-tight">Sushant Jadhav</h3>
+                    <p className="text-[11px] text-slate-300">
+                      Sushant Mobile • Near Bank of India, Phaltan
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-2.5 py-0.5 text-[10px] font-extrabold text-white shrink-0">
+                    <UserCheck className="h-3 w-3" />
+                    {isMr ? 'ओनर' : 'Owner'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-6 sm:p-7 lg:col-span-7 flex flex-col justify-between gap-4">
+            {/* Top Brand & Reach Row */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-white/10 pb-3.5">
+              <SushantLogo variant="compact" />
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-pink-50 dark:bg-pink-500/15 px-2.5 py-1 text-[11px] font-bold text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-500/30">
+                  <Instagram className="h-3 w-3" />
+                  56.7K+ Views
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-500/15 px-2.5 py-1 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                  <BadgeCheck className="h-3.5 w-3.5" />
+                  {isMr ? 'विश्वासार्ह दुकान' : 'Verified Store'}
+                </span>
+              </div>
+            </div>
+
+            {/* Headline & Bio */}
+            <div className="space-y-2">
+              <h2 className="text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">
+                {isMr
+                  ? 'सुशांत जाधव — तुमचा विश्वासू iPhone आणि रिपेअर एक्सपर्ट'
+                  : 'Meet Sushant Jadhav — Your Trusted iPhone & Repair Specialist'}
+              </h2>
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300 sm:text-sm">
+                {isMr
+                  ? 'सुशांत मोबाईलमध्ये प्रत्येक ग्राहकाला १००% ओरिजिनल प्रोडक्ट्स, पारदर्शक रिपेअर सर्व्हिस आणि योग्य किंमत मिळते. नवे व सेकंड-हँड मोबाईल, Bajaj Finserv फायनान्स आणि स्पॉट एक्सचेंज एकाच छताखाली.'
+                  : 'At Sushant Mobile, every smartphone is 32-point quality checked and repaired right in front of you with genuine parts, Bajaj Finserv EMI, and instant spot exchange.'}
+              </p>
+            </div>
+
+            {/* Interactive Specialty Tabs + Visual iPhone Spotlight */}
+            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-slate-950/75 p-4 space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'sales', labelEn: 'iPhone & 5G Sales', labelMr: 'iPhone व 5G विक्री' },
+                    { id: 'repair', labelEn: 'Expert Repair', labelMr: 'एक्सपर्ट रिपेअर' },
+                    { id: 'exchange', labelEn: 'Spot Exchange', labelMr: 'स्पॉट एक्सचेंज' },
+                    { id: 'emi', labelEn: 'Bajaj Finserv EMI', labelMr: 'Bajaj EMI फायनान्स' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setOwnerTab(tab.id)}
+                    className={`rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      ownerTab === tab.id
+                        ? 'bg-orange-500 text-white shadow-xs'
+                        : 'bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:border-orange-400'
+                    }`}
+                  >
+                    {isMr ? tab.labelMr : tab.labelEn}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-4 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 p-3.5">
+                {/* Stylized iPhone Pro Visual */}
+                <div className="relative flex h-24 w-16 shrink-0 flex-col justify-between rounded-2xl border-2 border-slate-700 bg-gradient-to-br from-slate-800 via-zinc-900 to-black p-2 shadow-lg">
+                  <div className="grid h-7 w-7 grid-cols-2 gap-0.5 rounded-lg border border-white/15 bg-black p-1">
+                    <div className="rounded-full bg-slate-700" />
+                    <div className="rounded-full bg-slate-700" />
+                    <div className="rounded-full bg-slate-700" />
+                    <div className="m-auto h-1.5 w-1.5 rounded-full bg-amber-300" />
+                  </div>
+                  <div className="text-center text-[7px] font-black tracking-widest text-orange-400 uppercase">
+                    iPhone
+                  </div>
+                </div>
+
+                <div className="flex-1 space-y-1 text-center sm:text-left">
+                  {ownerTab === 'sales' && (
+                    <>
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        {isMr
+                          ? 'नवे व सर्टिफाईड सेकंड-हँड iPhones & Androids'
+                          : 'Brand New & Certified Pre-Owned iPhones & 5G Phones'}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        {isMr
+                          ? '३२-पॉइंट टेस्टेड, ओरिजिनल बॅटरी हेल्थ, बिल/बॉक्स आणि ३ ते १२ महिन्यांची खात्रीशीर वॉरंटी.'
+                          : '32-point inspected devices with verified battery health, original accessories, and shop warranty.'}
+                      </p>
+                    </>
+                  )}
+                  {ownerTab === 'repair' && (
+                    <>
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        {isMr
+                          ? '४५ मिनिटांत Express डिस्प्ले, बॅटरी व IC रिपेअर'
+                          : '45-Min Express Display, Battery & Motherboard IC Repair'}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        {isMr
+                          ? 'True Tone डिस्प्ले, Face ID, बॅक ग्लास लेझर रिपेअर आणि पाण्यात पडलेल्या फोनची सुरक्षित दुरुस्ती.'
+                          : 'True Tone programming, Face ID recovery, laser back-glass repair, and live online status tracking.'}
+                      </p>
+                    </>
+                  )}
+                  {ownerTab === 'exchange' && (
+                    <>
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        {isMr
+                          ? 'जुन्या मोबाईलसाठी सर्वाधिक किंमत व त्वरित कॅश / अपग्रेड'
+                          : 'Highest Spot Value for Your Old Smartphone'}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        {isMr
+                          ? 'फक्त ५ मिनिटांत तपासणी करून कॅश पेमेंट किंवा नवीन iPhone साठी थेट एक्सचेंज मिळवा.'
+                          : '5-minute inspection at the counter — walk out with instant UPI/cash or upgrade to your dream iPhone.'}
+                      </p>
+                    </>
+                  )}
+                  {ownerTab === 'emi' && (
+                    <>
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        {isMr
+                          ? 'Bajaj Finserv झिरो-डाउन आणि सोपे मासिक हप्ते'
+                          : 'Bajaj Finserv Easy EMI & Zero-Down Finance'}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        {isMr
+                          ? 'आधार, पॅन आणि बँक तपशिलावर झटपट अप्रूव्हल — फलटणमधील ग्राहकांसाठी खास सुलभ EMI.'
+                          : 'Instant paperless approval on Aadhaar & PAN card right inside Sushant Mobile, Phaltan.'}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Brands & Services Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[11px] font-bold">
+              {[
+                { label: 'Apple iPhone', sub: 'Specialist', color: 'text-slate-900 dark:text-white' },
+                { label: 'Samsung & 5G', sub: 'Flagship Deals', color: 'text-sky-600 dark:text-sky-400' },
+                { label: 'OnePlus & Vivo', sub: 'Best Exchange', color: 'text-emerald-600 dark:text-emerald-400' },
+                { label: 'Genuine Parts', sub: 'Warranty Card', color: 'text-orange-600 dark:text-orange-400' },
+              ].map((b) => (
+                <div
+                  key={b.label}
+                  className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 px-2.5 py-2"
+                >
+                  <div className={b.color}>{b.label}</div>
+                  <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    {b.sub}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Compact Shop Location & Google Maps Card */}
+            <div className="grid gap-3 sm:grid-cols-12 items-center rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-950/75 p-3">
+              <div className="sm:col-span-7 h-36 w-full overflow-hidden rounded-xl border border-slate-200 dark:border-white/10 bg-slate-200 dark:bg-slate-900">
+                <iframe
+                  title="Sushant Mobile Phaltan Location"
+                  src="https://maps.google.com/maps?q=Bank%20Of%20India%20Phaltan%20415523&t=&z=16&ie=UTF8&iwloc=&output=embed"
+                  className="h-full w-full border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+              <div className="sm:col-span-5 space-y-2 px-1">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white">
+                  <MapPin className="h-4 w-4 shrink-0 text-orange-500" />
+                  {isMr ? 'दुकानाचा पत्ता (Phaltan)' : 'Shop Location (Phaltan)'}
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                  {isMr ? SHOP_INFO.addressMr : SHOP_INFO.addressEn}
+                </p>
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=Sushant+Mobile+Near+Bank+Of+India+Phaltan+415523"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2 text-[11px] font-bold text-white transition hover:bg-sky-500"
+                >
+                  <MapPin className="h-3.5 w-3.5" />
+                  {isMr ? 'Google Map वर पहा' : 'Open in Google Maps'}
+                </a>
+              </div>
+            </div>
+
+            {/* Direct Action Buttons */}
+            <div className="flex flex-wrap gap-3">
+              <a
+                href={buildWhatsAppLink(
+                  isMr
+                    ? 'नमस्कार सुशांत दादा! मला सुशांत मोबाईलमधून फोन / रिपेअर / EMI बद्दल विचारायचे आहे.'
+                    : 'Hello Sushant! I visited your website and want to inquire about a phone / repair / EMI.'
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-emerald-500"
+              >
+                <MessageCircle className="h-4 w-4" />
+                {isMr ? 'ओनरशी WhatsApp वर बोला' : 'Chat with Owner on WhatsApp'}
+              </a>
+              <a
+                href={`tel:${SHOP_INFO.phone}`}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-white/5 px-5 py-2.5 text-xs font-bold text-slate-800 dark:text-white transition hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                <Phone className="h-4 w-4 text-orange-500" />
+                {SHOP_INFO.phone}
+              </a>
+              <a
+                href="#phones-catalog"
+                className="inline-flex items-center gap-2 rounded-xl bg-orange-500/15 px-4 py-2.5 text-xs font-extrabold text-orange-700 dark:text-orange-300 transition hover:bg-orange-500/25"
+              >
+                <Smartphone className="h-4 w-4" />
+                {isMr ? 'स्टॉक पहा' : 'View Live Stock'}
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* CUSTOMER REVIEWS SECTION */}
+      <section id="customer-reviews" className="space-y-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-800 dark:text-amber-300">
+              <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+              {((shopState.reviews ?? []).reduce((s, r) => s + r.rating, 0) /
+                Math.max(1, (shopState.reviews ?? []).length)).toFixed(1)}{' '}
+              / 5.0 ({(shopState.reviews ?? []).length}{' '}
+              {isMr ? 'रिव्ह्यूज' : 'Reviews'})
+            </div>
+            <h2 className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
+              {t.reviewsTitle}
+            </h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              {t.reviewsSub}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setRevSubmitted(false);
+              setShowReviewForm((v) => !v);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-extrabold text-white dark:text-slate-950 transition hover:bg-orange-600 cursor-pointer"
+          >
+            <Star className="h-4 w-4" />
+            {isMr ? 'तुमचा रिव्ह्यू लिहा' : 'Write a Review'}
+          </button>
+        </div>
+
+        {revSubmitted && (
+          <div className="rounded-xl border border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 p-3.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            {isMr
+              ? 'तुमच्या रिव्ह्यूसाठी धन्यवाद! तुमचा अभिप्राय पेजवर जोडला गेला आहे.'
+              : 'Thank you for your review! It is now visible on Sushant Mobile.'}
+          </div>
+        )}
+
+        {showReviewForm && (
+          <form
+            onSubmit={handleReviewSubmit}
+            className="grid gap-3 rounded-2xl border border-orange-300 dark:border-orange-500/35 bg-white dark:bg-slate-900 p-5 sm:grid-cols-4 shadow-sm"
+          >
+            <input
+              type="text"
+              required
+              value={revName}
+              onChange={(e) => setRevName(e.target.value)}
+              placeholder={isMr ? 'तुमचे नाव *' : 'Your Name *'}
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+            />
+            <input
+              type="text"
+              value={revCity}
+              onChange={(e) => setRevCity(e.target.value)}
+              placeholder={isMr ? 'गाव / शहर (फलटण)' : 'City / Area'}
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+            />
+            <select
+              value={revService}
+              onChange={(e) => setRevService(e.target.value)}
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+            >
+              <option value="iPhone Purchase">iPhone / Phone Purchase</option>
+              <option value="Repair Service">Repair Service</option>
+              <option value="Old Phone Exchange">Old Phone Exchange</option>
+              <option value="Accessories">Accessories</option>
+            </select>
+            <select
+              value={revRating}
+              onChange={(e) => setRevRating(Number(e.target.value))}
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+            >
+              <option value={5}>★★★★★ (5 Stars)</option>
+              <option value={4}>★★★★☆ (4 Stars)</option>
+              <option value={3}>★★★☆☆ (3 Stars)</option>
+              <option value={2}>★★☆☆☆ (2 Stars)</option>
+              <option value={1}>★☆☆☆☆ (1 Star)</option>
+            </select>
+            <textarea
+              rows={2}
+              required
+              value={revComment}
+              onChange={(e) => setRevComment(e.target.value)}
+              placeholder={
+                isMr
+                  ? 'सुशांत मोबाईलची सर्व्हिस व क्वालिटी कशी वाटली ते लिहा...'
+                  : 'Share your experience with Sushant Mobile...'
+              }
+              className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+            />
+            <button
+              type="submit"
+              className="rounded-xl bg-emerald-600 py-2 text-xs font-extrabold text-white hover:bg-emerald-500 cursor-pointer"
+            >
+              {isMr ? 'रिव्ह्यू सबमिट करा' : 'Post Review'}
+            </button>
+          </form>
+        )}
+
+        <div className="grid gap-4 md:grid-cols-3">
+          {(shopState.reviews ?? []).map((rev) => (
+            <div
+              key={rev.id}
+              className="flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/75 p-5 space-y-3 shadow-xs"
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex gap-0.5">
+                    {Array.from({ length: rev.rating }).map((_, idx) => (
+                      <Star
+                        key={idx}
+                        className="h-4 w-4 fill-amber-400 text-amber-400"
+                      />
+                    ))}
+                  </div>
+                  <span className="rounded-full bg-sky-100 dark:bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                    {rev.serviceTag}
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                  “{rev.comment}”
+                </p>
+              </div>
+              <div className="flex items-center justify-between border-t border-slate-100 dark:border-white/10 pt-3 text-xs">
+                <div>
+                  <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1">
+                    {rev.customerName}
+                    {rev.verified && (
+                      <BadgeCheck className="h-3.5 w-3.5 text-emerald-500" />
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {rev.city}
+                  </div>
+                </div>
+                <span className="text-[11px] text-slate-400">{rev.createdAt}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* DIRECT COMPLAINT / SUPPORT / INQUIRY -> WHATSAPP */}
+      <section className="rounded-3xl border border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-950/15 p-6 sm:p-8">
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
+          <div className="space-y-2 lg:col-span-5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-0.5 text-[11px] font-bold text-white">
+              <MessageCircle className="h-3.5 w-3.5" />
+              {isMr ? 'डायरेक्ट WhatsApp सपोर्ट' : 'Direct WhatsApp Desk'}
+            </span>
+            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">
+              {isMr
+                ? 'कोणतीही तक्रार, वॉरंटी किंवा चौकशी? थेट WhatsApp वर पाठवा!'
+                : 'Any Complaint, Warranty Help, or Question? Send Straight to WhatsApp!'}
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              {isMr
+                ? 'सबमिट करताच तुमचा मेसेज थेट सुशांत मोबाईलच्या WhatsApp (9689110602) वर जातो.'
+                : 'Submitting immediately opens WhatsApp directly to Sushant Mobile (9689110602) with your message.'}
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleSupportWhatsApp}
+            className="grid gap-3 sm:grid-cols-3 lg:col-span-7"
+          >
+            <select
+              value={supportType}
+              onChange={(e) => setSupportType(e.target.value)}
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs text-slate-900 dark:text-white"
+            >
+              <option value="Complaint / Issue">
+                {isMr ? 'तक्रार / सर्व्हिस इश्यू' : 'Complaint / Service Issue'}
+              </option>
+              <option value="Warranty Support">
+                {isMr ? 'वॉरंटी मदत' : 'Warranty Support'}
+              </option>
+              <option value="Phone Availability">
+                {isMr ? 'फोन उपलब्धता चौकशी' : 'Phone Availability'}
+              </option>
+              <option value="EMI / Finance Query">
+                {isMr ? 'EMI / फायनान्स माहिती' : 'EMI / Finance Query'}
+              </option>
+            </select>
+            <input
+              type="text"
+              value={supportName}
+              onChange={(e) => setSupportName(e.target.value)}
+              placeholder={isMr ? 'तुमचे नाव' : 'Your Name'}
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs text-slate-900 dark:text-white"
+            />
+            <input
+              type="tel"
+              value={supportPhone}
+              onChange={(e) => setSupportPhone(e.target.value)}
+              placeholder={isMr ? 'मोबाईल नंबर' : 'Phone Number'}
+              className="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs text-slate-900 dark:text-white"
+            />
+            <input
+              type="text"
+              required
+              value={supportMessage}
+              onChange={(e) => setSupportMessage(e.target.value)}
+              placeholder={
+                isMr
+                  ? 'तुमची तक्रार किंवा प्रश्न येथे लिहा...'
+                  : 'Write your complaint, warranty note, or question...'
+              }
+              className="sm:col-span-2 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs text-slate-900 dark:text-white"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-500 cursor-pointer"
+            >
+              <MessageCircle className="h-4 w-4" />
+              {isMr ? 'WhatsApp ला पाठवा' : 'Send on WhatsApp'}
+            </button>
+          </form>
         </div>
       </section>
 

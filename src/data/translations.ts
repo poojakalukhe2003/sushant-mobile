@@ -45,6 +45,9 @@ export const UI_COPY: Record<Lang, Record<string, string>> = {
     previousOffersTitle: 'Previous Shop Offers (Archive)',
     previousOffersSub:
       'Past festival & special campaigns from Sushant Mobile (these offers have ended — shown for reference).',
+    reviewsTitle: 'Customer Reviews & Feedback',
+    reviewsSub:
+      'Real feedback from Phaltan & Satara customers who bought, exchanged, or repaired their phones at Sushant Mobile.',
     visitUsTitle: 'Visit Sushant Mobile, Phaltan',
     shopDeskHeading: 'Owner Control Desk — Daily Stock, Repairs & POS',
     shopDeskSub:
@@ -86,6 +89,9 @@ export const UI_COPY: Record<Lang, Record<string, string>> = {
     previousOffersTitle: 'मागील ऑफर्स (Previous Offers Archive)',
     previousOffersSub:
       'सुशांत मोबाईलच्या आधीच्या सणासुदीच्या ऑफर्स (संदर्भासाठी — या ऑफर्स आता संपलेल्या आहेत).',
+    reviewsTitle: 'ग्राहकांचे अभिप्राय व रिव्ह्यूज',
+    reviewsSub:
+      'फलटण आणि सातारा जिल्ह्यातील समाधानी ग्राहकांचे अनुभव — फोन खरेदी, एक्सचेंज आणि रिपेअर सर्व्हिसबद्दल.',
     visitUsTitle: 'सुशांत मोबाईल, फलटण येथे भेट द्या',
     shopDeskHeading: 'ओनर कंट्रोल डेस्क — डेली स्टॉक, रिपेअर व बिलिंग',
     shopDeskSub:
